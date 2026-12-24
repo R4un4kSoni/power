@@ -1,1 +1,50 @@
-# power
+# Limitless — Gesture Power Lab
+
+A browser-based JJK gesture prototype: show a hand sign to the camera and trigger a cursed technique effect. Everything runs locally in your browser — no video is uploaded or recorded.
+
+**Live:** https://r4un4ksoni.github.io/power/
+
+## Using it
+
+1. Open the site over HTTPS (or `localhost`) — cameras require a secure context.
+2. Click **Enable camera** and allow camera access.
+3. Hold a gesture steady for a moment to activate its technique; make a fist to release.
+4. Click **Guide** for the full gesture list and your current technique readout.
+5. Move your hand to move the effect, tilt it to rotate, and move closer/farther to scale it.
+
+## Gestures
+
+| Gesture | Technique |
+| --- | --- |
+| Open palm | Gojo — Cursed Technique Lapse: Blue |
+| Pinch | Gojo — Blue condensed core |
+| Two fingers | Gojo — Cursed Technique Reversal: Red |
+| Both open palms | Gojo — Hollow Purple |
+| Open palm + fist | Gojo — Unlimited Void |
+| Horns (index + pinky) | Sukuna — Malevolent Shrine |
+| Finger gun | Yuji — Divergent Fist |
+| Thumbs up | Megumi — Ten Shadows |
+| Three fingers | Nanami — Ratio Technique (7:3) |
+| Pinky up | Nobara — Straw Doll Resonance |
+| Point | Inumaki — Cursed Speech |
+| Two fingers + point | Jogo — Disaster Flames |
+| Both hands pinching | Mahito — Idle Transfiguration |
+| Both fists | Hakari — Jackpot |
+| Thumb + fist | Todo — Boogie Woogie |
+| Both thumbs up | Yuta — Rika |
+| Point + pinky | Choso — Piercing Blood |
+| Two fingers + fist | Maki — Heavenly Restriction |
+| Fist | Release / standby |
+
+## Files
+
+- `index.html` — full app (UI, effects, and CPU MediaPipe `HandLandmarker` gesture engine).
+- `main.py` — Python desktop version of the same detector (`pip install opencv-python mediapipe`, then `python main.py`).
+- `serve_local.py` — optional local HTTPS server for phone testing (`python serve_local.py`); auto-generates a self-signed certificate.
+- `.nojekyll` — tells GitHub Pages to serve static files as-is.
+
+## Deploying
+
+GitHub Pages is configured from the `main` branch root. Pushing to `main` updates https://r4un4ksoni.github.io/power/ automatically.
+
+Fan-made local prototype inspired by *Jujutsu Kaisen*.
