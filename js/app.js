@@ -2,28 +2,32 @@ const video=document.getElementById('video'),canvas=document.getElementById('ove
 const $=id=>document.getElementById(id);
 function setText(id,value){const el=$(id);if(el)el.textContent=value;}
 function setColor(id,value){const el=$(id);if(el)el.style.color=value;}
-function showDiag(msg){
+function showDiag(msg,info=false){
   let d=$('diag');
   if(!d){d=document.createElement('div');d.id='diag';d.className='diag';screenEl.appendChild(d)}
-  d.textContent=msg;d.classList.add('show');
+  d.textContent=msg;d.classList.toggle('info',info);d.classList.add('show');
 }
-function hideDiag(){const d=$('diag');if(d)d.classList.remove('show')}
-const HANDS_CDNS=['https://cdn.jsdelivr.net/npm/@mediapipe/hands','https://unpkg.com/@mediapipe/hands'];
-let handsBase=HANDS_CDNS[0];
+function hideDiag(){const d=$('diag');if(d){d.classList.remove('show','info');d.textContent=''}}
+const VISION_CDNS=['https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21','https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0','https://unpkg.com/@mediapipe/tasks-vision@1.5.0'];
+const MODEL_URL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+let handLandmarker=null, loadError='';
 async function ensureHands(){
-  if(window.Hands)return true;
-  for(const base of HANDS_CDNS){
+  if(handLandmarker)return true;
+  for(const base of VISION_CDNS){
     try{
-      await new Promise((resolve,reject)=>{
-        const s=document.createElement('script');s.src=base+'/hands.js';s.crossOrigin='anonymous';
-        s.onload=resolve;s.onerror=reject;document.head.appendChild(s);
+      const mod=await import(base+'/vision_bundle.mjs');
+      const fileset=await mod.FilesetResolver.forVisionTasks(base+'/wasm');
+      handLandmarker=await mod.HandLandmarker.createFromOptions(fileset,{
+        baseOptions:{modelAssetPath:MODEL_URL,delegate:'CPU'},
+        runningMode:'VIDEO',numHands:2,
+        minHandDetectionConfidence:.5,minHandPresenceConfidence:.5,minTrackingConfidence:.5
       });
-      if(window.Hands){handsBase=base;return true;}
-    }catch(e){}
+      return true;
+    }catch(e){loadError=e.message||String(e)}
   }
   return false;
 }
-let stream=null,hands=null,running=false,sending=false,raf=0,fxRaf=0,fxTimer=0,fxLast=0,lastVideoTime=-1,stable='none',stableFrames=0,activePower='none',toastTimer=0,cooldowns={};
+let stream=null,running=false,sending=false,raf=0,fxRaf=0,fxTimer=0,fxLast=0,lastVideoTime=-1,lastTs=0,stable='none',stableFrames=0,activePower='none',toastTimer=0,cooldowns={};
 let powerAnchor={x:0.5,y:0.5}, powerSize=1, powerRot=0;      // eased effect transform
 let targetAnchor={x:0.5,y:0.5}, targetSize=1, targetRot=0;  // tracked target
 let glowAnchor={x:0.5,y:0.5}, glowSize=1;                   // slower parallax aura
@@ -301,28 +305,32 @@ function draw(results){
 
 async function loop(){
   if(!running)return;
-  if(video.readyState>=2&&!sending){
+  if(video.readyState>=2&&video.videoWidth>0&&!sending){
     sending=true;
-    try{await hands.send({image:video})}
-    catch(e){showDiag('Hand tracking failed: '+(e.message||e)+' — check internet / CDN access');console.error(e)}
+    try{
+      const ts=Math.max(performance.now(),lastTs+1);lastTs=ts;
+      const res=handLandmarker.detectForVideo(video,ts);
+      draw({multiHandLandmarks:res.landmarks||[]});
+    }catch(e){showDiag('Hand tracking failed: '+(e.message||e));console.error(e)}
     finally{sending=false}
   }
-  raf=setTimeout(loop,0);
+  raf=setTimeout(loop,30);
 }
 async function start(){
   try{
-    hideDiag();
-    if(!await ensureHands())throw new Error('Hand tracking library did not load. Check your internet connection and reload.');
+    $('startBtn').disabled=true;
+    showDiag('Loading hand tracking model… (first load may take a moment)',true);
+    if(!await ensureHands())throw new Error('Hand model could not load ('+loadError+'). Check your internet connection and reload.');
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera unavailable: open this page over HTTPS or localhost (use serve_local.py on your phone).');
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}},audio:false});
     video.srcObject=stream;await video.play();
-    hands=new Hands({locateFile:file=>`${handsBase}/${file}`});
-    hands.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:.5,minTrackingConfidence:.5});
-    hands.onResults(draw);running=true;screenEl.classList.add('active');
-    $('cameraTag').textContent='CAMERA LIVE';$('startBtn').disabled=true;$('stopBtn').disabled=false;
-    setStatus('Hand tracking is on (2 hands)',true);setText('activationRead','Ready');loop();animateFx();
+    running=true;screenEl.classList.add('active');
+    $('cameraTag').textContent='CAMERA LIVE';$('stopBtn').disabled=false;
+    hideDiag();setStatus('Hand tracking is on (2 hands)',true);setText('activationRead','Ready');loop();animateFx();
   }catch(e){
     const msg=e.name==='NotAllowedError'?'Camera permission was denied':e.message||'Could not start camera';
     setStatus(msg,false);showDiag(msg);setText('activationRead','Check camera');console.error(e);
+    $('startBtn').disabled=false;
   }
 }
 function stop(){

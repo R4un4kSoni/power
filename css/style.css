@@ -42,8 +42,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .screen.active .hud-tag,.screen.active #stopBtn{display:inline-block}
 .screen.active #stopBtn{padding:8px 12px;font-size:11px}
 
-.diag{position:absolute;z-index:8;left:50%;bottom:2dvh;transform:translateX(-50%);max-width:88vw;padding:8px 12px;border-radius:10px;background:#3a0d18e8;border:1px solid #ff5a7080;color:#ffdce3;font:10px 'DM Mono',monospace;line-height:1.45;display:none;pointer-events:none;backdrop-filter:blur(8px)}
+.diag{position:absolute;z-index:8;left:50%;top:14px;transform:translateX(-50%);max-width:min(420px,88vw);padding:8px 12px;border-radius:10px;background:#3a0d18e8;border:1px solid #ff5a7080;color:#ffdce3;font:10px 'DM Mono',monospace;line-height:1.45;display:none;pointer-events:none;backdrop-filter:blur(8px)}
 .diag.show{display:block}
+.diag.info{background:#10213ae8;border-color:#70a9ff66;color:#dbe9ff}
 
 .power-toast{position:absolute;z-index:5;inset:0;display:none;place-items:center;text-align:center;background:#07112555;pointer-events:none}
 .power-toast.show{display:grid;animation:toastin .3s ease-out}
