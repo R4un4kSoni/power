@@ -36,6 +36,8 @@ A browser-based JJK gesture prototype: show a hand sign to the camera and trigge
 | Two fingers + fist | Maki — Heavenly Restriction |
 | Fist | Release / standby |
 
+**These Gesture are not fixed, can be removed in the future**
+
 ## Files
 
 - `index.html` — full app (UI, effects, and CPU MediaPipe `HandLandmarker` gesture engine).
@@ -47,6 +49,9 @@ A browser-based JJK gesture prototype: show a hand sign to the camera and trigge
 
 GitHub Pages is configured from the `main` branch root. Pushing to `main` updates https://r4un4ksoni.github.io/power/ automatically.
 
-Fan-made local prototype inspired by *Jujutsu Kaisen*.
+Fan-made local prototype inspired by *Jujutsu Kaisen & Anime*.
 
 This web is still in under development, if you find any bug please report that on **r91128577@gmail.com** this E-mail
+
+
+hand gesture tracking is not working well
