@@ -7,7 +7,7 @@ A browser-based JJK gesture prototype: show a hand sign to the camera and trigge
 ## Using it
 
 1. Open the site over HTTPS (or `localhost`) — cameras require a secure context.
-2. Click **Enable camera** and allow camera access.
+2. Click **Enable camera** and allow camera access. (must)
 3. Hold a gesture steady for a moment to activate its technique; make a fist to release.
 4. Click **Guide** for the full gesture list and your current technique readout.
 5. Move your hand to move the effect, tilt it to rotate, and move closer/farther to scale it.
@@ -48,3 +48,5 @@ A browser-based JJK gesture prototype: show a hand sign to the camera and trigge
 GitHub Pages is configured from the `main` branch root. Pushing to `main` updates https://r4un4ksoni.github.io/power/ automatically.
 
 Fan-made local prototype inspired by *Jujutsu Kaisen*.
+
+This web is still in under development, if you find any bug please report that on **r91128577@gmail.com** this E-mail
