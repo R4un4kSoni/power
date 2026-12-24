@@ -20,7 +20,7 @@ async function ensureHands(){
       handLandmarker=await mod.HandLandmarker.createFromOptions(fileset,{
         baseOptions:{modelAssetPath:MODEL_URL,delegate:'CPU'},
         runningMode:'VIDEO',numHands:2,
-        minHandDetectionConfidence:.5,minHandPresenceConfidence:.5,minTrackingConfidence:.5
+        minHandDetectionConfidence:.55,minHandPresenceConfidence:.6,minTrackingConfidence:.5
       });
       return true;
     }catch(e){loadError=e.message||String(e)}
@@ -28,6 +28,35 @@ async function ensureHands(){
   return false;
 }
 let stream=null,running=false,sending=false,raf=0,fxRaf=0,fxTimer=0,fxLast=0,lastVideoTime=-1,lastTs=0,stable='none',stableFrames=0,activePower='none',toastTimer=0,cooldowns={};
+// Reject hands outside the usable camera range (at the frame edge, mostly cropped,
+// or too far away to be a real hand) and require a few consistent frames.
+function validHand(l){
+  if(!l || l.length<21) return false;
+  const palm=l[9];
+  if(palm.x<0.05||palm.x>0.95||palm.y<0.05||palm.y>0.95) return false;
+  let out=0,minX=1,maxX=0,minY=1,maxY=0;
+  for(const p of l){
+    minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);
+    minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y);
+    if(p.x<-0.02||p.x>1.02||p.y<-0.02||p.y>1.02) out++;
+  }
+  if(out>2) return false;
+  if(maxX-minX<0.055 || maxY-minY<0.055) return false;
+  const palmSize=dist(l[0],palm);
+  return palmSize>=0.045 && palmSize<=0.55;
+}
+let validFrames=0, emptyFrames=0, confirmedHands=[];
+function filterHands(hands){
+  const good=(hands||[]).filter(validHand);
+  if(good.length){
+    validFrames++;emptyFrames=0;
+    if(validFrames>=3) confirmedHands=good;
+  }else{
+    validFrames=0;emptyFrames++;
+    if(emptyFrames>=2) confirmedHands=[];
+  }
+  return confirmedHands;
+}
 let powerAnchor={x:0.5,y:0.5}, powerSize=1, powerRot=0;      // eased effect transform
 let targetAnchor={x:0.5,y:0.5}, targetSize=1, targetRot=0;  // tracked target
 let glowAnchor={x:0.5,y:0.5}, glowSize=1;                   // slower parallax aura
@@ -310,7 +339,7 @@ async function loop(){
     try{
       const ts=Math.max(performance.now(),lastTs+1);lastTs=ts;
       const res=handLandmarker.detectForVideo(video,ts);
-      draw({multiHandLandmarks:res.landmarks||[]});
+      draw({multiHandLandmarks:filterHands(res.landmarks)});
     }catch(e){showDiag('Hand tracking failed: '+(e.message||e));console.error(e)}
     finally{sending=false}
   }
@@ -338,6 +367,7 @@ function stop(){
   if(stream)stream.getTracks().forEach(t=>t.stop());
   stream=null;video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);
   clearPowers();activePower='none';stable='none';stableFrames=0;smoothHands=[];
+  validFrames=0;emptyFrames=0;confirmedHands=[];
   rodState='idle';rodPrevTouch=false;rodPrevFist=false;
   powerAnchor={x:0.5,y:0.5};targetAnchor={x:0.5,y:0.5};glowAnchor={x:0.5,y:0.5};
   powerSize=1;targetSize=1;glowSize=1;powerRot=0;targetRot=0;
