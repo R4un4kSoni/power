@@ -2,7 +2,28 @@ const video=document.getElementById('video'),canvas=document.getElementById('ove
 const $=id=>document.getElementById(id);
 function setText(id,value){const el=$(id);if(el)el.textContent=value;}
 function setColor(id,value){const el=$(id);if(el)el.style.color=value;}
-let stream=null,hands=null,running=false,raf=0,fxRaf=0,lastVideoTime=-1,stable='none',stableFrames=0,activePower='none',toastTimer=0,cooldowns={};
+function showDiag(msg){
+  let d=$('diag');
+  if(!d){d=document.createElement('div');d.id='diag';d.className='diag';screenEl.appendChild(d)}
+  d.textContent=msg;d.classList.add('show');
+}
+function hideDiag(){const d=$('diag');if(d)d.classList.remove('show')}
+const HANDS_CDNS=['https://cdn.jsdelivr.net/npm/@mediapipe/hands','https://unpkg.com/@mediapipe/hands'];
+let handsBase=HANDS_CDNS[0];
+async function ensureHands(){
+  if(window.Hands)return true;
+  for(const base of HANDS_CDNS){
+    try{
+      await new Promise((resolve,reject)=>{
+        const s=document.createElement('script');s.src=base+'/hands.js';s.crossOrigin='anonymous';
+        s.onload=resolve;s.onerror=reject;document.head.appendChild(s);
+      });
+      if(window.Hands){handsBase=base;return true;}
+    }catch(e){}
+  }
+  return false;
+}
+let stream=null,hands=null,running=false,sending=false,raf=0,fxRaf=0,fxTimer=0,fxLast=0,lastVideoTime=-1,stable='none',stableFrames=0,activePower='none',toastTimer=0,cooldowns={};
 let powerAnchor={x:0.5,y:0.5}, powerSize=1, powerRot=0;      // eased effect transform
 let targetAnchor={x:0.5,y:0.5}, targetSize=1, targetRot=0;  // tracked target
 let glowAnchor={x:0.5,y:0.5}, glowSize=1;                   // slower parallax aura
@@ -93,7 +114,16 @@ function applyFxTransform(){
   if(glow) glow.style.transform=`translate(calc(-50% + ${((glowAnchor.x-0.5)*rect.width).toFixed(1)}px),calc(-50% + ${((glowAnchor.y-0.5)*rect.height).toFixed(1)}px)) scale(${glowSize.toFixed(3)})`;
 }
 function resetFxTransform(){ targetAnchor={x:0.5,y:0.5}; targetSize=1; targetRot=0; applyFxTransform(); }
-function animateFx(){ if(!running)return; applyFxTransform(); fxRaf=requestAnimationFrame(animateFx) }
+function animateFx(){
+  if(!running)return;
+  applyFxTransform();
+  fxLast=Date.now();
+  clearTimeout(fxTimer);
+  fxRaf=requestAnimationFrame(()=>{fxRaf=0;animateFx()});
+  fxTimer=setTimeout(()=>{
+    if(running&&Date.now()-fxLast>=55){cancelAnimationFrame(fxRaf);fxRaf=0;animateFx()}
+  },60);
+}
 function classify(l){
   if(!l) return 'none';
   const tips=[8,12,16,20],pips=[6,10,14,18];
@@ -269,24 +299,34 @@ function draw(results){
   if(gesture==='none' && stableFrames===12 && rodState!=='active' && activePower!=='none'){ releaseAll('Released'); }
 }
 
-async function loop(){if(!running)return;if(video.readyState>=2&&video.currentTime!==lastVideoTime){lastVideoTime=video.currentTime;try{await hands.send({image:video})}catch(e){console.error(e)}}raf=requestAnimationFrame(loop)}
+async function loop(){
+  if(!running)return;
+  if(video.readyState>=2&&!sending){
+    sending=true;
+    try{await hands.send({image:video})}
+    catch(e){showDiag('Hand tracking failed: '+(e.message||e)+' — check internet / CDN access');console.error(e)}
+    finally{sending=false}
+  }
+  raf=setTimeout(loop,0);
+}
 async function start(){
   try{
-    if(!window.Hands)throw new Error('Hand tracking library did not load. Check your internet connection and reload.');
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false});
+    hideDiag();
+    if(!await ensureHands())throw new Error('Hand tracking library did not load. Check your internet connection and reload.');
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}},audio:false});
     video.srcObject=stream;await video.play();
-    hands=new Hands({locateFile:file=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});
-    hands.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:.66,minTrackingConfidence:.6});
+    hands=new Hands({locateFile:file=>`${handsBase}/${file}`});
+    hands.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:.5,minTrackingConfidence:.5});
     hands.onResults(draw);running=true;screenEl.classList.add('active');
     $('cameraTag').textContent='CAMERA LIVE';$('startBtn').disabled=true;$('stopBtn').disabled=false;
     setStatus('Hand tracking is on (2 hands)',true);setText('activationRead','Ready');loop();animateFx();
   }catch(e){
-    setStatus(e.name==='NotAllowedError'?'Camera permission was denied':e.message||'Could not start camera');
-    setText('activationRead','Check camera');console.error(e);
+    const msg=e.name==='NotAllowedError'?'Camera permission was denied':e.message||'Could not start camera';
+    setStatus(msg,false);showDiag(msg);setText('activationRead','Check camera');console.error(e);
   }
 }
 function stop(){
-  running=false;cancelAnimationFrame(raf);cancelAnimationFrame(fxRaf);
+  running=false;sending=false;lastVideoTime=-1;hideDiag();clearTimeout(raf);cancelAnimationFrame(fxRaf);clearTimeout(fxTimer);fxRaf=0;
   if(stream)stream.getTracks().forEach(t=>t.stop());
   stream=null;video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);
   clearPowers();activePower='none';stable='none';stableFrames=0;smoothHands=[];
