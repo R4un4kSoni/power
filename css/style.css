@@ -24,8 +24,8 @@ button{font:inherit;color:inherit;cursor:pointer}
     .screen.power-void:after{background:radial-gradient(circle at 50% 50%,#fffaf0aa 0,#e0b57e55 12%,#5e452644 35%,#1a120888 70%,transparent 85%)}
     .screen.power-inumaki:after{background:radial-gradient(circle at 50% 50%,#fff2d9aa 0,#cfa06666 18%,#5c432433 50%,transparent 72%)}
     .screen.power-todo:after{background:radial-gradient(circle at 50% 50%,#fff1d6aa 0,#d9a46466 18%,#78502033 50%,transparent 72%)}
-    .screen.power-yuta:after{background:radial-gradient(circle at 50% 50%,#fff5e3bb 0,#e6b87e77 18%,#855c2b33 50%,transparent 72%)}
-    .screen.power-choso:after{background:radial-gradient(circle at 50% 50%,#ffebcca 0,#c48f5277 18%,#6b451933 50%,transparent 72%)}
+    .screen.power-yuta:after{background:radial-gradient(circle at 50% 50%,#b59c6cbb 0,#e6b87e77 18%,#855c2b33 50%,transparent 72%)}
+    .screen.power-choso:after{background:radial-gradient(circle at 50% 50%,#cfbd9bbb 0,#c48f5277 18%,#6b451933 50%,transparent 72%)}
     .screen.power-maki:after{background:radial-gradient(circle at 50% 50%,#fff2deaa 0,#ba8c5766 18%,#4d392033 50%,transparent 72%)}
     .screen.power-blue,.screen.power-red,.screen.power-purple,.screen.power-charge,.screen.power-blue-max,.screen.power-sukuna,.screen.power-yuji,.screen.power-megumi,.screen.power-nanami,.screen.power-nobara,.screen.power-mahito,.screen.power-jogo,.screen.power-hakari,.screen.power-void,.screen.power-inumaki,.screen.power-todo,.screen.power-yuta,.screen.power-choso,.screen.power-maki{animation:frame-shake .36s ease-out 2}
     .screen.power-blue{box-shadow:inset 0 0 120px #cfa065cc,0 0 38px #ba874b44}.screen.power-blue-max{box-shadow:inset 0 0 170px #f0c68edd,0 0 70px #c9955788,0 0 140px #8f643244;animation:frame-shake .28s ease-out 3,blue-throb .45s ease-in-out infinite alternate}
