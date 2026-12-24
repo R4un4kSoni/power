@@ -74,7 +74,7 @@
     .screen.power-maki .particle{background:#f5f7fb;box-shadow:0 0 10px 3px #cfd6e6}
     .particle:nth-child(4n){animation-delay:.18s}.particle:nth-child(4n + 1){animation-delay:.4s}.particle:nth-child(4n + 2){animation-delay:.62s}@keyframes particle-flight{0%{transform:rotate(var(--angle)) translateX(0) scale(.4);opacity:0}15%{opacity:1}100%{transform:rotate(var(--angle)) translateX(var(--distance)) scale(0);opacity:0}}@keyframes particle-suck{0%{transform:rotate(var(--angle)) translateX(var(--distance)) scale(.25);opacity:0}15%{opacity:1}100%{transform:rotate(var(--angle)) translateX(0) scale(1);opacity:0}}
     .burst-flash{position:absolute;z-index:4;inset:0;background:#eff8ff;opacity:0;pointer-events:none}.screen[class*="power-"] .burst-flash{animation:flash .48s ease-out}.screen.power-red .burst-flash,.screen.power-sukuna .burst-flash,.screen.power-nobara .burst-flash{background:#ffecef}.screen.power-purple .burst-flash,.screen.power-void .burst-flash{background:#f8efff}.screen.power-yuji .burst-flash{background:#ffeaf2}.screen.power-megumi .burst-flash{background:#eafff6}.screen.power-nanami .burst-flash{background:#fff7df}.screen.power-jogo .burst-flash{background:#fff0df}.screen.power-hakari .burst-flash{background:#f0ffe8}.screen.power-inumaki .burst-flash{background:#eefaff}.screen.power-todo .burst-flash{background:#fff3e2}.screen.power-yuta .burst-flash{background:#fff0f8}.screen.power-choso .burst-flash{background:#ffecee}.screen.power-maki .burst-flash{background:#f5f7fb}@keyframes flash{0%{opacity:.78}100%{opacity:0}}
-    .fx-layer{position:absolute;inset:0;z-index:2;pointer-events:none;transform:translate(var(--px,0px),var(--py,0px)) scale(var(--ps,1)) rotate(var(--pr,0deg));transform-origin:50% 50%;transition:transform .08s linear;will-change:transform}
+    .fx-layer{position:absolute;inset:0;z-index:2;pointer-events:none;transform:translate(var(--px,0px),var(--py,0px)) scale(var(--ps,1)) rotate(var(--pr,0deg));transform-origin:50% 50%;will-change:transform}
     .singularity{position:absolute;left:50%;top:50%;width:min(28vw,170px);aspect-ratio:1;transform:translate(-50%,-50%) scale(.2);border-radius:50%;opacity:0;pointer-events:none;z-index:3;background:radial-gradient(circle at 50% 50%,#f6fcff 0 10%,#8fd0ff 18%,#3f89ff 34%,#123a9a 48%,#04070f 60%,transparent 72%);box-shadow:0 0 40px #5eb3ff,0 0 120px #2f6dff}.singularity:before,.singularity:after{content:'';position:absolute;inset:-22%;border-radius:50%;border:2px solid #bfe6ff66;border-top-color:#eaf8ff;border-bottom-color:#78c8ff;filter:drop-shadow(0 0 10px #6fbeff)}.singularity:before{animation:spin 1.2s linear infinite}.singularity:after{inset:-40%;border-width:1px;opacity:.7;animation:spin 2.2s linear infinite reverse}.screen.power-blue .singularity{opacity:1;animation:blue-core 2s ease-in-out infinite}.screen.power-charge .singularity{opacity:1;width:min(22vw,130px);animation:charge-core 1s ease-in-out infinite alternate;filter:saturate(1.2)}.screen.power-blue-max .singularity{opacity:1;width:min(42vw,260px);animation:blue-max-core .9s ease-in-out infinite alternate;box-shadow:0 0 70px #9addff,0 0 170px #4a97ff,0 0 260px #2456ff}.screen.power-blue-max .singularity:before{inset:-30%;border-width:3px}
     .screen.power-red .singularity{opacity:1;width:min(30vw,190px);background:radial-gradient(circle at 50% 50%,#fff5f7 0 10%,#ff9aaa 18%,#ff3f5f 34%,#8a1028 50%,#120206 62%,transparent 74%);box-shadow:0 0 50px #ff5f78,0 0 140px #ff2e55;animation:red-core .8s ease-in-out infinite alternate}
     .screen.power-purple .singularity{opacity:1;width:min(44vw,280px);background:radial-gradient(circle at 50% 50%,#fff8ff 0 10%,#efc4ff 18%,#b45dff 32%,#5a2ad8 46%,#12061f 60%,transparent 74%);box-shadow:0 0 80px #d889ff,0 0 180px #8d4dff,0 0 280px #5d2aff;animation:purple-core .75s ease-in-out infinite alternate}
@@ -213,15 +213,21 @@ const CONFIG={
   model:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
   detectConfidence:.4, presenceConfidence:.4, trackingConfidence:.3,
   handCoastMs:350,      // keep last hand through brief detection dropouts
-  gestureHoldMs:220,    // hold a pose this long before activating
+  switchHoldMs:110,     // ignore 1-frame gesture outliers before switching
+  gestureHoldMs:180,    // hold a pose this long before activating
   releaseHoldMs:650,    // no-hand grace before releasing a power
-  landmarkEase:.42
+  smoothStillRate:4,    // adaptive landmark filter: steady hand -> very calm
+  smoothBaseRate:12,    // slow hand -> smooth but responsive
+  smoothSpeedGain:24,   // fast hand -> low lag
+  renderRate:34,        // 60fps visual interpolation toward filtered detections
+  fxRate:14, fxSpeedGain:12
 };
 
-let stream=null, landmarker=null, running=false, sending=false, pump=0, lastTs=0;
-let stable='none', stableSince=0, activePower='none', toastTimer=0, cooldowns={};
-let powerAnchor={x:.5,y:.5}, powerSize=1, powerRot=0, controlHand=null;
-let smoothHands=[], lastGoodHands=[], lastGoodAt=0, transientError=false;
+let stream=null, landmarker=null, running=false, sending=false, pump=0, raf=0, lastTs=0, lastRenderAt=0;
+let stable='none', stableSince=0, pending='none', pendingSince=0, activePower='none', toastTimer=0, cooldowns={};
+let powerAnchor={x:.5,y:.5}, powerSize=1, powerRot=0, lastFxAt=0;
+let currentPerHand=[], displayGesture='none';
+let smoothHands=[], visualHands=[], prevHands=[], lastSmoothAt=0, lastGoodHands=[], lastGoodAt=0, transientError=false;
 
 /* ---------- UI helpers ---------- */
 function setStatus(text,on=false){
@@ -277,14 +283,19 @@ function conditionHands(raw){
   lastGoodHands=[];
   return [];
 }
-function smoothLandmarks(found){
-  if(!found.length){smoothHands=[];return []}
+/* Adaptive, frame-rate independent landmark filter (One-Euro style):
+   heavy smoothing while the hand is still, minimal lag when moving fast. */
+function smoothLandmarks(found,now){
+  if(!found.length){smoothHands=[];prevHands=[];lastSmoothAt=0;return []}
+  const dt=lastSmoothAt?clamp((now-lastSmoothAt)/1000,.008,.12):1/30;
+  lastSmoothAt=now;
   if(smoothHands.length!==found.length){
     smoothHands=found.map(h=>h.map(p=>({x:p.x,y:p.y,z:p.z||0})));
+    prevHands=smoothHands.map(h=>h.map(p=>({...p})));
     return smoothHands;
   }
-  const used=new Set(),t=CONFIG.landmarkEase;
-  smoothHands=found.map(h=>{
+  const used=new Set();
+  const next=found.map(h=>{
     let best=-1,bd=Infinity;
     smoothHands.forEach((s,i)=>{
       if(used.has(i))return;
@@ -293,13 +304,45 @@ function smoothLandmarks(found){
     });
     if(best>=0)used.add(best);
     const prev=best>=0?smoothHands[best]:h;
+    const oldPalm=best>=0?prevHands[best][9]:prev[9];
+    const speed=Math.hypot((h[9].x-oldPalm.x)/dt,(h[9].y-oldPalm.y)/dt);
+    const rate=speed<.08?CONFIG.smoothStillRate:CONFIG.smoothBaseRate+CONFIG.smoothSpeedGain*speed;
+    const a=clamp(1-Math.exp(-rate*dt),.04,.95);
     return h.map((p,j)=>({
-      x:prev[j].x+(p.x-prev[j].x)*t,
-      y:prev[j].y+(p.y-prev[j].y)*t,
-      z:(prev[j].z||0)+((p.z||0)-(prev[j].z||0))*t
+      x:prev[j].x+(p.x-prev[j].x)*a,
+      y:prev[j].y+(p.y-prev[j].y)*a,
+      z:(prev[j].z||0)+((p.z||0)-(prev[j].z||0))*a
     }));
   });
-  return smoothHands;
+  prevHands=smoothHands;
+  smoothHands=next;
+  return next;
+}
+/* Interpolate display landmarks every animation frame toward the latest
+   filtered detection, so canvas/effects never step at the detector's rate. */
+function interpolateVisualHands(now){
+  const dt=lastRenderAt?clamp((now-lastRenderAt)/1000,.004,.1):1/60;
+  if(visualHands.length!==smoothHands.length){
+    visualHands=smoothHands.map(h=>h.map(p=>({...p})));
+    return visualHands;
+  }
+  const used=new Set(),a=1-Math.exp(-CONFIG.renderRate*dt);
+  visualHands=smoothHands.map(h=>{
+    let best=-1,bd=Infinity;
+    visualHands.forEach((v,i)=>{
+      if(used.has(i))return;
+      const d=Math.hypot(h[9].x-v[9].x,h[9].y-v[9].y);
+      if(d<bd){bd=d;best=i}
+    });
+    if(best>=0)used.add(best);
+    const prev=best>=0?visualHands[best]:h;
+    return h.map((p,j)=>({
+      x:prev[j].x+(p.x-prev[j].x)*a,
+      y:prev[j].y+(p.y-prev[j].y)*a,
+      z:(prev[j].z||0)+((p.z||0)-(prev[j].z||0))*a
+    }));
+  });
+  return visualHands;
 }
 
 /* ---------- 3. Rotation-invariant finger/gesture classifier ---------- */
@@ -403,8 +446,8 @@ function videoToScreen(l){
     z:p.z||0
   }));
 }
-function setFxFromLandmarks(list,mode='single'){
-  if(!list||!list.length){resetFxTransform();return}
+function setFxFromLandmarks(list,mode,now){
+  if(!list||!list.length){resetFxTransform();lastFxAt=now;return}
   let rawX,rawY,ang,size;
   if(mode==='two'&&list.length>=2){
     const [h1,h2]=list.slice().sort((a,b)=>a[9].x-b[9].x);
@@ -418,12 +461,16 @@ function setFxFromLandmarks(list,mode='single'){
     ang=clamp(Math.atan2(palm.y-wrist.y,palm.x-wrist.x)*180/Math.PI+90,-70,70);
     size=clamp(.55+dist(l[0],palm)*3.2,.65,1.8);
   }
-  // Landmarks are already mirrored into screen space: the effect tracks the visible palm.
-  const ease=.32;
-  powerAnchor.x+=(rawX-powerAnchor.x)*ease;
-  powerAnchor.y+=(rawY-powerAnchor.y)*ease;
-  powerSize+=(size-powerSize)*ease;
-  powerRot+=(((ang-powerRot+540)%360)-180)*ease;
+  // Time-based adaptive easing: calm when still, tight when moving fast.
+  const dt=lastFxAt?clamp((now-lastFxAt)/1000,.004,.1):1/60;
+  lastFxAt=now;
+  const speed=Math.hypot(rawX-powerAnchor.x,rawY-powerAnchor.y)/dt;
+  const a=clamp(1-Math.exp(-(CONFIG.fxRate+CONFIG.fxSpeedGain*speed)*dt),.05,.95);
+  const ar=clamp(1-Math.exp(-CONFIG.fxRate*.6*dt),.03,.6);
+  powerAnchor.x+=(rawX-powerAnchor.x)*a;
+  powerAnchor.y+=(rawY-powerAnchor.y)*a;
+  powerSize+=(size-powerSize)*a;
+  powerRot+=(((ang-powerRot+540)%360)-180)*ar;
   applyFxTransform();
 }
 function applyFxTransform(){
@@ -434,7 +481,7 @@ function applyFxTransform(){
   layer.style.setProperty('--ps',powerSize.toFixed(3));
   layer.style.setProperty('--pr',powerRot.toFixed(1)+'deg');
 }
-function resetFxTransform(){powerAnchor={x:.5,y:.5};powerSize=1;powerRot=0;controlHand=null;applyFxTransform()}
+function resetFxTransform(){powerAnchor={x:.5,y:.5};powerSize=1;powerRot=0;lastFxAt=0;applyFxTransform()}
 
 const PALETTE=(g)=>({
   blue:['#dff2ff','#8ec8ff','rgba(120,185,255,.85)','#4aa6ff'],
@@ -512,31 +559,23 @@ function resolveGesture(raw,perHand){
   }
   return perHand[0];
 }
-function draw(results){
-  const rect=screenEl.getBoundingClientRect();
-  viewW=Math.max(rect.width,1);viewH=Math.max(rect.height,1);
-  const dpr=Math.min(window.devicePixelRatio||1,2);
-  const bw=Math.round(viewW*dpr), bh=Math.round(viewH*dpr);
-  if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh}
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.clearRect(0,0,viewW,viewH);
-  const raw=results.multiHandLandmarks||[];
-  const perHand=raw.map(classify);
-  const gesture=resolveGesture(raw,perHand);
-
-  $('handRead').textContent=`${raw.length} / 2`;
-  $('handTag').textContent=raw.length===0?'NO HAND':raw.length===1?'1 HAND DETECTED':'2 HANDS DETECTED';
-  $('gestureRead').textContent=LABELS[gesture]||'Hand in view';
-  const found=smoothLandmarks(raw).map(videoToScreen);
-  const fxHands=raw.map(videoToScreen);
-  drawHands(found,perHand,gesture);
-
-  if(fxHands.length>=2&&TWO_HAND.includes(gesture))setFxFromLandmarks(fxHands,'two');
-  else if(fxHands.length>=1&&gesture!=='none')setFxFromLandmarks([fxHands[0]],'single');
-  else resetFxTransform();
-
+/* ---------- 6. Detection & rendering (decoupled for 60fps smooth visuals) ---------- */
+function onDetection(results){
   const now=performance.now();
-  if(gesture!==stable){stable=gesture;stableSince=now}
+  const filtered=smoothLandmarks(results.multiHandLandmarks||[],now);
+  currentPerHand=filtered.map(classify);
+  const gesture=resolveGesture(filtered,currentPerHand);
+
+  $('handRead').textContent=`${filtered.length} / 2`;
+  $('handTag').textContent=filtered.length===0?'NO HAND':filtered.length===1?'1 HAND DETECTED':'2 HANDS DETECTED';
+
+  // Debounce: a new pose must persist briefly before replacing the current one.
+  if(gesture===stable){pending=gesture;pendingSince=now}
+  else if(gesture!==pending){pending=gesture;pendingSince=now}
+  else if(now-pendingSince>=CONFIG.switchHoldMs){stable=gesture;stableSince=now}
+  displayGesture=stable;
+  $('gestureRead').textContent=LABELS[stable]||'Hand in view';
+
   const held=now-stableSince;
   if(stable!=='none'&&held>=CONFIG.gestureHoldMs){
     const action=GESTURE_ACTION[stable];
@@ -545,6 +584,24 @@ function draw(results){
   }else if(stable==='none'&&held>=CONFIG.releaseHoldMs&&activePower!=='none'){
     releasePower();
   }
+}
+function render(now){
+  if(!running)return;
+  lastRenderAt=now;
+  raf=requestAnimationFrame(render);
+  const rect=screenEl.getBoundingClientRect();
+  viewW=Math.max(rect.width,1);viewH=Math.max(rect.height,1);
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const bw=Math.round(viewW*dpr), bh=Math.round(viewH*dpr);
+  if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,viewW,viewH);
+
+  const found=interpolateVisualHands(now).map(videoToScreen);
+  drawHands(found,currentPerHand,displayGesture);
+  if(found.length>=2&&TWO_HAND.includes(displayGesture))setFxFromLandmarks(found,'two',now);
+  else if(found.length>=1&&displayGesture!=='none')setFxFromLandmarks([found[0]],'single',now);
+  else resetFxTransform();
 }
 
 /* ---------- 7. Main loop & lifecycle ---------- */
@@ -555,12 +612,14 @@ async function loop(){
     try{
       const ts=Math.max(performance.now(),lastTs+1);lastTs=ts;
       const res=landmarker.detectForVideo(video,ts);
-      draw({multiHandLandmarks:conditionHands(res.landmarks)});
+      onDetection({multiHandLandmarks:conditionHands(res.landmarks)});
       if(transientError){transientError=false;hideDiag()}
     }catch(e){transientError=true;showDiag('Hand tracking failed: '+(e.message||e));console.error(e)}
     finally{sending=false}
   }
-  pump=setTimeout(loop,20);
+  // Fallback if requestAnimationFrame is throttled (background tab / power saving).
+  if(running&&performance.now()-lastRenderAt>50)render(performance.now());
+  pump=setTimeout(loop,12);
 }
 async function start(){
   try{
@@ -572,7 +631,8 @@ async function start(){
     video.srcObject=stream;await video.play();
     running=true;screenEl.classList.add('active');
     $('cameraTag').textContent='CAMERA LIVE';$('stopBtn').disabled=false;
-    hideDiag();setStatus('Hand tracking is on (2 hands)',true);$('activationRead').textContent='Ready';loop();
+    hideDiag();setStatus('Hand tracking is on (2 hands)',true);$('activationRead').textContent='Ready';
+    loop();raf=requestAnimationFrame(render);
   }catch(e){
     const msg=e.name==='NotAllowedError'?'Camera permission was denied':e.message||'Could not start camera';
     setStatus(msg,false);showDiag(msg);$('activationRead').textContent='Check camera';console.error(e);
@@ -580,10 +640,11 @@ async function start(){
   }
 }
 function stop(){
-  running=false;sending=false;lastTs=0;transientError=false;hideDiag();clearTimeout(pump);
+  running=false;sending=false;lastTs=0;lastRenderAt=0;transientError=false;hideDiag();clearTimeout(pump);cancelAnimationFrame(raf);
   if(stream)stream.getTracks().forEach(t=>t.stop());
   stream=null;video.srcObject=null;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
-  clearPowers();activePower='none';stable='none';stableSince=0;smoothHands=[];lastGoodHands=[];lastGoodAt=0;
+  clearPowers();activePower='none';stable='none';stableSince=0;pending='none';pendingSince=0;displayGesture='none';
+  currentPerHand=[];smoothHands=[];visualHands=[];prevHands=[];lastSmoothAt=0;lastFxAt=0;lastGoodHands=[];lastGoodAt=0;
   screenEl.classList.remove('active','bursting');
   $('cameraTag').textContent='CAMERA OFFLINE';$('handTag').textContent='NO HAND';
   $('startBtn').disabled=false;$('stopBtn').disabled=true;
