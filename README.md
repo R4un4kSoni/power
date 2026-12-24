@@ -1,5 +1,7 @@
 # Limitless — Gesture Power Lab
 
+**Still in Development, For now hand Gesture will not work(i am trying to update it)**
+
 A browser-based JJK gesture prototype: show a hand sign to the camera and trigger a cursed technique effect. Everything runs locally in your browser — no video is uploaded or recorded.
 
 **Live:** https://r4un4ksoni.github.io/power/
