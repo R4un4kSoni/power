@@ -60,7 +60,12 @@ const POWER_INFO={
 };
 const GESTURE_POWER={index:'blue',two:'red',shrine:'shrine',purple:'purple',void:'void',dismantle:'dismantle',blackhole:'blackhole'};
 
-function setStatus(text,on=false){$('statusText').textContent=text;$('statusDot').style.background=on?'#88f0cc':'#73798a';$('statusDot').style.boxShadow=on?'0 0 12px #88f0cc':'none'}
+function setStatus(text,on=false){
+  setText('statusText',text);
+  const dot=$('statusDot');
+  if(dot){dot.style.background=on?'#88f0cc':'#73798a';dot.style.boxShadow=on?'0 0 12px #88f0cc':'none'}
+  setText('cameraTag',on?'CAMERA LIVE':'CAMERA OFFLINE');
+}
 function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y,(a.z||0)-(b.z||0))}
 function handAngle(l){ // roll angle of hand (radians) using wrist -> middle_mcp
   if(!l) return 0; const a=l[0], b=l[9]; return Math.atan2(b.y-a.y, b.x-a.x);
