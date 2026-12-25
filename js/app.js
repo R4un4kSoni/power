@@ -30,6 +30,7 @@ let stable='none', stableSince=0, pending='none', pendingSince=0, activePower='n
 let powerAnchor={x:.5,y:.5}, powerSize=1, powerRot=0, lastFxAt=0;
 let currentPerHand=[], displayGesture='none';
 let smoothHands=[], visualHands=[], prevHands=[], lastSmoothAt=0, lastGoodHands=[], lastGoodAt=0, transientError=false;
+let detectCanvas=null, detectCtx=null;
 
 /* ---------- UI helpers ---------- */
 function setStatus(text,on=false){
@@ -122,8 +123,7 @@ function smoothLandmarks(found,now){
 }
 /* Interpolate display landmarks every animation frame toward the latest
    filtered detection, so canvas/effects never step at the detector's rate. */
-function interpolateVisualHands(now){
-  const dt=lastRenderAt?clamp((now-lastRenderAt)/1000,.004,.1):1/60;
+function interpolateVisualHands(now,dt=1/60){
   if(visualHands.length!==smoothHands.length){
     visualHands=smoothHands.map(h=>h.map(p=>({...p})));
     return visualHands;
@@ -210,15 +210,14 @@ const TWO_HAND=['purple','void','jogo','mahito','hakari','todo','yuta','choso','
 const LABELS={open:'Open palm (Gojo Blue)',pinch:'Pinch (Gojo Blue core)',two:'Two fingers (Gojo Red)',three:'Three fingers (Nanami Ratio)',horns:'Horns (Sukuna)',pinky:'Pinky up (Nobara Resonance)',point:'Pointing (Inumaki Cursed Speech)',gun:'Finger gun (Yuji Divergent Fist)',thumb:'Thumb up (Megumi Ten Shadows)',fist:'Fist (Release)',other:'Hand in view',none:'Waiting…',purple:'Both hands up (Hollow Purple)',void:'Open + fist (Unlimited Void)',jogo:'Two-fingers + point (Jogo Flames)',mahito:'Both pinch (Mahito)',hakari:'Both fists (Hakari Jackpot)',todo:'Thumb + fist (Todo Boogie Woogie)',yuta:'Both thumbs up (Yuta/Rika)',choso:'Point + pinky (Choso Piercing Blood)',maki:'Two-fingers + fist (Maki)'};
 
 function clearPowers(){screenEl.classList.remove(...POWER_CLASSES)}
-function releasePower(){clearPowers();activePower='none';setPower('idle',{silent:true});$('activationRead').textContent='Released';resetFxTransform()}
+function releasePower(){clearPowers();activePower='none';setPower('idle',{silent:true});resetFxTransform()}
 function setPower(name,{silent=false}={}){
   if(name===activePower)return;
   clearPowers();activePower=name;
   const info=POWER_INFO[name]||POWER_INFO.idle;
-  $('powerType').textContent=info.type;$('powerName').textContent=info.name;
-  $('powerDesc').textContent=info.desc;$('mode').textContent=info.mode;
-  $('activationRead').textContent=name==='idle'?'Ready':(name==='purple'?'IMAGINARY MASS':name==='red'?'REVERSAL':'ACTIVE');
-  $('activationRead').style.color=info.color;
+  const set=(id,val)=>{const el=$(id); if(el) el.textContent=val;};
+  set('powerType',info.type); set('powerName',info.name);
+  set('powerDesc',info.desc); set('mode',info.mode);
   document.documentElement.style.setProperty('--blue',info.color);
   const cls={blue:'power-blue',charge:'power-charge',red:'power-red',purple:'power-purple',sukuna:'power-sukuna',yuji:'power-yuji',megumi:'power-megumi',nanami:'power-nanami',nobara:'power-nobara',mahito:'power-mahito',jogo:'power-jogo',hakari:'power-hakari',void:'power-void',inumaki:'power-inumaki',todo:'power-todo',yuta:'power-yuta',choso:'power-choso',maki:'power-maki'};
   if(cls[name])screenEl.classList.add(cls[name]);
@@ -368,7 +367,6 @@ function onDetection(results){
   currentPerHand=filtered.map(classify);
   const gesture=resolveGesture(filtered,currentPerHand);
 
-  $('handRead').textContent=`${filtered.length} / 2`;
   $('handTag').textContent=filtered.length===0?'NO HAND':filtered.length===1?'1 HAND DETECTED':'2 HANDS DETECTED';
 
   // Debounce: a new pose must persist briefly before replacing the current one.
@@ -389,7 +387,9 @@ function onDetection(results){
 }
 function render(now){
   if(!running)return;
-  lastRenderAt=now;
+  const frameNow = now || performance.now();
+  const renderDt = lastRenderAt ? clamp((frameNow-lastRenderAt)/1000,.004,.1) : 1/60;
+  lastRenderAt = frameNow;
   raf=requestAnimationFrame(render);
   const rect=screenEl.getBoundingClientRect();
   viewW=Math.max(rect.width,1);viewH=Math.max(rect.height,1);
@@ -399,10 +399,10 @@ function render(now){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,viewW,viewH);
 
-  const found=interpolateVisualHands(now).map(videoToScreen);
+  const found=interpolateVisualHands(frameNow,renderDt).map(videoToScreen);
   drawHands(found,currentPerHand,displayGesture);
-  if(found.length>=2&&TWO_HAND.includes(displayGesture))setFxFromLandmarks(found,'two',now);
-  else if(found.length>=1&&displayGesture!=='none')setFxFromLandmarks([found[0]],'single',now);
+  if(found.length>=2&&TWO_HAND.includes(displayGesture))setFxFromLandmarks(found,'two',frameNow);
+  else if(found.length>=1&&displayGesture!=='none')setFxFromLandmarks([found[0]],'single',frameNow);
   else resetFxTransform();
 }
 
@@ -413,7 +413,14 @@ async function loop(){
     sending=true;
     try{
       const ts=Math.max(performance.now(),lastTs+1);lastTs=ts;
-      const res=landmarker.detectForVideo(video,ts);
+      // Downscale for faster CPU inference; landmarks are normalized so drawing is unaffected.
+      const sw=video.videoWidth, sh=video.videoHeight;
+      const scale=sw>480?480/sw:1;
+      const dw=Math.max(1,Math.round(sw*scale)), dh=Math.max(1,Math.round(sh*scale));
+      if(!detectCanvas){detectCanvas=document.createElement('canvas');detectCtx=detectCanvas.getContext('2d',{willReadFrequently:true});}
+      if(detectCanvas.width!==dw||detectCanvas.height!==dh){detectCanvas.width=dw;detectCanvas.height=dh;}
+      detectCtx.drawImage(video,0,0,dw,dh);
+      const res=landmarker.detectForVideo(detectCanvas,ts);
       onDetection({multiHandLandmarks:conditionHands(res.landmarks)});
       if(transientError){transientError=false;hideDiag()}
     }catch(e){transientError=true;showDiag('Hand tracking failed: '+(e.message||e));console.error(e)}
@@ -432,12 +439,12 @@ async function start(){
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}},audio:false});
     video.srcObject=stream;await video.play();
     running=true;screenEl.classList.add('active');
-    $('cameraTag').textContent='CAMERA LIVE';$('stopBtn').disabled=false;
-    hideDiag();setStatus('Hand tracking is on (2 hands)',true);$('activationRead').textContent='Ready';
+    $('stopBtn').disabled=false;
+    hideDiag();setStatus('Hand tracking is on (2 hands)',true);
     loop();raf=requestAnimationFrame(render);
   }catch(e){
     const msg=e.name==='NotAllowedError'?'Camera permission was denied':e.message||'Could not start camera';
-    setStatus(msg,false);showDiag(msg);$('activationRead').textContent='Check camera';console.error(e);
+    setStatus(msg,false);showDiag(msg);console.error(e);
     $('startBtn').disabled=false;
   }
 }
@@ -448,10 +455,9 @@ function stop(){
   clearPowers();activePower='none';stable='none';stableSince=0;pending='none';pendingSince=0;displayGesture='none';
   currentPerHand=[];smoothHands=[];visualHands=[];prevHands=[];lastSmoothAt=0;lastFxAt=0;lastGoodHands=[];lastGoodAt=0;
   screenEl.classList.remove('active','bursting');
-  $('cameraTag').textContent='CAMERA OFFLINE';$('handTag').textContent='NO HAND';
+  $('handTag').textContent='NO HAND';
   $('startBtn').disabled=false;$('stopBtn').disabled=true;
-  $('gestureRead').textContent='Waiting…';$('handRead').textContent='0 / 2';
-  $('activationRead').textContent='Ready';$('activationRead').style.color='var(--blue)';
+  $('gestureRead').textContent='Waiting…';
   document.documentElement.style.setProperty('--blue','#70a9ff');
   setPower('idle',{silent:true});setStatus('Camera is off');
 }

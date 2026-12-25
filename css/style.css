@@ -105,10 +105,8 @@ button{font:inherit;color:inherit;cursor:pointer}
     /* Minimal floating chrome */
     .topbar,.bottombar{position:fixed;z-index:10;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px}
     .topbar{top:0;background:linear-gradient(#08090da6,transparent)}
+    .top-left,.top-right{display:flex;gap:8px;align-items:center}
     .bottombar{bottom:0;padding-bottom:max(14px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#08090dcc)}
-    .brand{font-size:13px;font-weight:800;letter-spacing:.22em;text-shadow:0 2px 12px #0008}
-    .brand i{color:var(--blue);font-style:normal}
-    .tags{display:flex;gap:6px;align-items:center}
     .hud-tag{font:9px 'DM Mono',monospace;letter-spacing:.1em;padding:6px 9px;border-radius:7px;background:#08090dbb;border:1px solid #ffffff22;color:#d2d5df;backdrop-filter:blur(6px)}
     .btn{border:1px solid #ffffff28;border-radius:10px;background:#08090db8;padding:9px 14px;font-size:11px;font-weight:700;backdrop-filter:blur(8px)}
     .btn.primary{background:#dce9ff;color:#10182b;border-color:#dce9ff}
@@ -117,7 +115,6 @@ button{font:inherit;color:inherit;cursor:pointer}
     .status b{font-weight:600;white-space:nowrap}
     .dot{width:7px;height:7px;border-radius:50%;background:#73798a;flex:none}
     .gesture-live{font:10px 'DM Mono',monospace;color:#dfe9ff;background:#08090da8;border:1px solid #ffffff1c;border-radius:7px;padding:6px 9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:42vw}
-    .buttons{display:flex;gap:8px;flex:none}
     .placeholder{text-align:center;color:#9ca2b4;z-index:1;padding:24px}
     .cam-icon{width:52px;height:52px;border:1px solid #ffffff26;border-radius:16px;display:grid;place-items:center;margin:0 auto 14px;color:var(--blue);font-size:22px;background:#ffffff08}
     .placeholder strong{display:block;color:#e9eaf0;font-size:14px;margin-bottom:7px}
@@ -133,7 +130,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     .power-toast span{font:11px 'DM Mono',monospace;letter-spacing:.22em;color:#d9e8ff}
 
     /* Gesture guide drawer */
-    .guide{position:fixed;z-index:20;top:0;right:0;bottom:0;width:min(360px,92vw);background:#0d0f16f2;border-left:1px solid #ffffff18;backdrop-filter:blur(18px);display:none;flex-direction:column;padding:18px;box-shadow:-20px 0 60px #0008}
+    .guide{position:fixed;z-index:20;top:0;left:0;bottom:0;width:min(360px,92vw);background:#0d0f16f2;border-right:1px solid #ffffff18;backdrop-filter:blur(18px);display:none;flex-direction:column;padding:18px;box-shadow:20px 0 60px #0008}
     .guide.open{display:flex}
     .guide-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:13px;border-bottom:1px solid #ffffff14}
     .guide-head small{font:9px 'DM Mono',monospace;letter-spacing:.16em;color:var(--blue);display:block;margin-bottom:4px}
@@ -153,4 +150,4 @@ button{font:inherit;color:inherit;cursor:pointer}
     .gesture span{font-size:10px;color:#9297a7;display:block;margin-top:2px;line-height:1.35}
     .gesture em{margin-left:auto;font:9px 'DM Mono',monospace;color:#7f8494;font-style:normal;white-space:nowrap}
     .tip{font-size:10px;line-height:1.55;color:#8d93a4;margin:10px 0 0;padding-top:10px;border-top:1px solid #ffffff12}
-    @media(max-width:600px){.topbar,.bottombar{padding-left:12px;padding-right:12px}.brand{font-size:11px}.hud-tag{font-size:8px;padding:5px 7px}.gesture-live{max-width:40vw}.status b{display:none}.guide{top:auto;height:78dvh;width:100%;border-left:0;border-top:1px solid #ffffff18;border-radius:16px 16px 0 0}}
+    @media(max-width:600px){.topbar,.bottombar{padding-left:12px;padding-right:12px}.hud-tag{font-size:8px;padding:5px 7px}.gesture-live{max-width:52vw}.status b{display:none}.btn{padding:8px 11px}.guide{width:min(320px,88vw)}}
