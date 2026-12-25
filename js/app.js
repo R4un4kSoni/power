@@ -481,12 +481,42 @@ $('startBtn').addEventListener('click',start);$('stopBtn').addEventListener('cli
 
 (() => {
   const guide = document.getElementById('guide'), btn = document.getElementById('guideBtn');
+  if(!guide||!btn) return;
   const setOpen = (open) => {
     guide.classList.toggle('open', open);
     guide.setAttribute('aria-hidden', String(!open));
     btn.setAttribute('aria-expanded', String(open));
   };
   btn.addEventListener('click', () => setOpen(!guide.classList.contains('open')));
-  document.getElementById('closeGuide').addEventListener('click', () => setOpen(false));
+  const close=$('closeGuide'); if(close) close.addEventListener('click', () => setOpen(false));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+})();
+
+/* ---------- Fancy cursor (desktop pointer devices) ---------- */
+(() => {
+  const root = document.getElementById('cursor');
+  if(!root || !window.matchMedia('(pointer:fine)').matches) return;
+  const ring = root.querySelector('.cursor-ring');
+  const dot = root.querySelector('.cursor-dot');
+  let mx = innerWidth/2, my = innerHeight/2, rx = mx, ry = my, raf = 0;
+
+  const render = () => {
+    rx += (mx - rx) * 0.18;
+    ry += (my - ry) * 0.18;
+    ring.style.transform = `translate(${rx}px, ${ry}px) translate(-50%, -50%)`;
+    dot.style.transform = `translate(${mx}px, ${my}px) translate(-50%, -50%)`;
+    raf = requestAnimationFrame(render);
+  };
+
+  window.addEventListener('pointermove', (e) => {
+    mx = e.clientX; my = e.clientY;
+    root.classList.add('visible');
+    const hover = e.target.closest('button, a, input, select, textarea, [role="button"], .gesture');
+    root.classList.toggle('hover', !!hover);
+    if(!raf) raf = requestAnimationFrame(render);
+  }, {passive:true});
+  window.addEventListener('pointerdown', () => root.classList.add('down'));
+  window.addEventListener('pointerup', () => root.classList.remove('down'));
+  window.addEventListener('pointerleave', () => root.classList.remove('visible'));
+  window.addEventListener('blur', () => root.classList.remove('visible','down'));
 })();

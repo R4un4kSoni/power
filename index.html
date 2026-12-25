@@ -8,7 +8,44 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div class="screen" id="screen"><video id="video" playsinline muted></video><canvas id="overlay"></canvas><div class="scan"></div><div class="fx-layer" id="fxLayer"><div class="distort" id="distort"></div><div class="singularity" id="singularity"></div><div class="effects" id="effects"><i class="ring"></i><i class="ring r2"></i><i class="ring r3"></i><i class="particle" style="--angle:0deg;--distance:46vw"></i><i class="particle" style="--angle:28deg;--distance:35vw"></i><i class="particle" style="--angle:58deg;--distance:42vw"></i><i class="particle" style="--angle:87deg;--distance:38vw"></i><i class="particle" style="--angle:116deg;--distance:47vw"></i><i class="particle" style="--angle:145deg;--distance:32vw"></i><i class="particle" style="--angle:174deg;--distance:44vw"></i><i class="particle" style="--angle:203deg;--distance:36vw"></i><i class="particle" style="--angle:232deg;--distance:49vw"></i><i class="particle" style="--angle:261deg;--distance:33vw"></i><i class="particle" style="--angle:290deg;--distance:43vw"></i><i class="particle" style="--angle:319deg;--distance:39vw"></i><i class="particle" style="--angle:348deg;--distance:45vw"></i><i class="particle" style="--angle:14deg;--distance:41vw"></i><i class="particle" style="--angle:160deg;--distance:40vw"></i><i class="particle" style="--angle:245deg;--distance:37vw"></i><i class="particle" style="--angle:332deg;--distance:34vw"></i></div></div><div class="burst-flash"></div><div class="placeholder" id="placeholder"><div class="cam-icon">⌖</div><strong>Your camera view appears here</strong><span>Nothing is recorded or sent to a server.</span></div><div class="power-toast" id="toast"><div><strong id="toastTitle">BLUE</strong><span id="toastSub">CURSED TECHNIQUE LAPSE</span></div></div></div>
+<div class="screen" id="screen">
+  <video id="video" playsinline muted></video>
+  <canvas id="overlay"></canvas>
+  <div class="scan"></div>
+  <div class="fx-layer" id="fxLayer">
+    <div class="distort" id="distort"></div>
+    <div class="singularity" id="singularity"></div>
+    <div class="effects" id="effects">
+      <i class="ring"></i><i class="ring r2"></i><i class="ring r3"></i>
+      <i class="particle" style="--angle:0deg;--distance:46vw"></i>
+      <i class="particle" style="--angle:28deg;--distance:35vw"></i>
+      <i class="particle" style="--angle:58deg;--distance:42vw"></i>
+      <i class="particle" style="--angle:87deg;--distance:38vw"></i>
+      <i class="particle" style="--angle:116deg;--distance:47vw"></i>
+      <i class="particle" style="--angle:145deg;--distance:32vw"></i>
+      <i class="particle" style="--angle:174deg;--distance:44vw"></i>
+      <i class="particle" style="--angle:203deg;--distance:36vw"></i>
+      <i class="particle" style="--angle:232deg;--distance:49vw"></i>
+      <i class="particle" style="--angle:261deg;--distance:33vw"></i>
+      <i class="particle" style="--angle:290deg;--distance:43vw"></i>
+      <i class="particle" style="--angle:319deg;--distance:39vw"></i>
+      <i class="particle" style="--angle:348deg;--distance:45vw"></i>
+      <i class="particle" style="--angle:14deg;--distance:41vw"></i>
+      <i class="particle" style="--angle:160deg;--distance:40vw"></i>
+      <i class="particle" style="--angle:245deg;--distance:37vw"></i>
+      <i class="particle" style="--angle:332deg;--distance:34vw"></i>
+    </div>
+  </div>
+  <div class="burst-flash"></div>
+  <div class="placeholder" id="placeholder">
+    <div class="cam-icon">⌖</div>
+    <strong>Your camera view appears here</strong>
+    <span>Nothing is recorded or sent to a server.</span>
+  </div>
+  <div class="power-toast" id="toast">
+    <div><strong id="toastTitle">BLUE</strong><span id="toastSub">CURSED TECHNIQUE LAPSE</span></div>
+  </div>
+</div>
 <div class="topbar">
   <div class="top-left">
     <button class="btn" id="guideBtn" aria-expanded="false" aria-controls="guide">Guide</button>
@@ -44,6 +81,10 @@
     <div class="gesture"><div class="g-icon">✊</div><div><b>Fist (1 hand)</b><span>Release technique / standby</span></div><em>RESET</em></div>
   </div>
 </aside>
+<div class="cursor" id="cursor" aria-hidden="true">
+  <div class="cursor-ring"></div>
+  <div class="cursor-dot"></div>
+</div>
 <script src="js/app.js"></script>
 <script src="https://www.kirupa.com/js/falling-snow.js" data-button="true" defer></script>
 </body>
