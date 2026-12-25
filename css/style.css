@@ -135,14 +135,6 @@ button{font:inherit;color:inherit;cursor:pointer}
     .guide-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:13px;border-bottom:1px solid #ffffff14}
     .guide-head small{font:9px 'DM Mono',monospace;letter-spacing:.16em;color:var(--blue);display:block;margin-bottom:4px}
     .guide-head strong{font-size:16px;letter-spacing:-.02em}
-    .current{margin:12px 0;padding:13px;border-radius:12px;border:1px solid #6fa8ff30;background:radial-gradient(ellipse at 80% 20%,#446abe26,transparent 60%),#141824}
-    .mode{display:inline-block;font:9px 'DM Mono',monospace;color:var(--mint);border:1px solid #88f0cc33;background:#88f0cc0b;padding:4px 7px;border-radius:6px}
-    .current small{display:block;margin-top:9px;font:9px 'DM Mono',monospace;color:#aebbd5;letter-spacing:.14em}
-    .current h2{margin:4px 0 5px;font-size:17px;letter-spacing:-.02em}
-    .current p{margin:0;color:#a6adbd;font-size:11px;line-height:1.5}
-    .readout{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font:10px 'DM Mono',monospace;color:#a2a6b3}
-    .readout span{background:#ffffff08;border:1px solid #ffffff10;border-radius:6px;padding:4px 7px}
-    .readout .blue{color:var(--blue)}
     .gestures{display:grid;gap:7px;overflow:auto;padding-right:4px;flex:1}
     .gesture{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid #ffffff0e;border-radius:10px;background:#ffffff05}
     .g-icon{width:28px;height:28px;border-radius:8px;background:#ffffff09;display:grid;place-items:center;font-size:14px;flex:none}

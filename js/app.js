@@ -26,11 +26,13 @@ const CONFIG={
 };
 
 let stream=null, landmarker=null, running=false, sending=false, pump=0, raf=0, lastTs=0, lastRenderAt=0;
-let stable='none', stableSince=0, pending='none', pendingSince=0, activePower='none', toastTimer=0, cooldowns={};
+let stable='none', stableSince=0, pending='none', pendingSince=0, activePower='none', toastTimer=0;
+const cooldowns=Object.create(null);
 let powerAnchor={x:.5,y:.5}, powerSize=1, powerRot=0, lastFxAt=0;
 let currentPerHand=[], displayGesture='none';
 let smoothHands=[], visualHands=[], prevHands=[], lastSmoothAt=0, lastGoodHands=[], lastGoodAt=0, transientError=false;
 let detectCanvas=null, detectCtx=null;
+let viewW=1, viewH=1, viewTransform=null;
 
 /* ---------- UI helpers ---------- */
 function setStatus(text,on=false){
@@ -123,7 +125,7 @@ function smoothLandmarks(found,now){
 }
 /* Interpolate display landmarks every animation frame toward the latest
    filtered detection, so canvas/effects never step at the detector's rate. */
-function interpolateVisualHands(now,dt=1/60){
+function interpolateVisualHands(dt=1/60){
   if(visualHands.length!==smoothHands.length){
     visualHands=smoothHands.map(h=>h.map(p=>({...p})));
     return visualHands;
@@ -209,41 +211,57 @@ const GESTURE_ACTION={
 const TWO_HAND=['purple','void','jogo','mahito','hakari','todo','yuta','choso','maki'];
 const LABELS={open:'Open palm (Gojo Blue)',pinch:'Pinch (Gojo Blue core)',two:'Two fingers (Gojo Red)',three:'Three fingers (Nanami Ratio)',horns:'Horns (Sukuna)',pinky:'Pinky up (Nobara Resonance)',point:'Pointing (Inumaki Cursed Speech)',gun:'Finger gun (Yuji Divergent Fist)',thumb:'Thumb up (Megumi Ten Shadows)',fist:'Fist (Release)',other:'Hand in view',none:'Waiting…',purple:'Both hands up (Hollow Purple)',void:'Open + fist (Unlimited Void)',jogo:'Two-fingers + point (Jogo Flames)',mahito:'Both pinch (Mahito)',hakari:'Both fists (Hakari Jackpot)',todo:'Thumb + fist (Todo Boogie Woogie)',yuta:'Both thumbs up (Yuta/Rika)',choso:'Point + pinky (Choso Piercing Blood)',maki:'Two-fingers + fist (Maki)'};
 
-function clearPowers(){screenEl.classList.remove(...POWER_CLASSES)}
-function releasePower(){clearPowers();activePower='none';setPower('idle',{silent:true});resetFxTransform()}
+const POWER_CLASS_BY_NAME={
+  blue:'power-blue',charge:'power-charge',red:'power-red',purple:'power-purple',sukuna:'power-sukuna',
+  yuji:'power-yuji',megumi:'power-megumi',nanami:'power-nanami',nobara:'power-nobara',mahito:'power-mahito',
+  jogo:'power-jogo',hakari:'power-hakari',void:'power-void',inumaki:'power-inumaki',todo:'power-todo',
+  yuta:'power-yuta',choso:'power-choso',maki:'power-maki'
+};
+function clearPowers(){screenEl.classList.remove(...POWER_CLASSES,'bursting');}
 function setPower(name,{silent=false}={}){
-  if(name===activePower)return;
-  clearPowers();activePower=name;
   const info=POWER_INFO[name]||POWER_INFO.idle;
-  const set=(id,val)=>{const el=$(id); if(el) el.textContent=val;};
-  set('powerType',info.type); set('powerName',info.name);
-  set('powerDesc',info.desc); set('mode',info.mode);
+  const changed=name!==activePower;
+  activePower=name;
+  clearPowers();
+  const cls=POWER_CLASS_BY_NAME[name];
+  if(cls) screenEl.classList.add(cls);
   document.documentElement.style.setProperty('--blue',info.color);
-  const cls={blue:'power-blue',charge:'power-charge',red:'power-red',purple:'power-purple',sukuna:'power-sukuna',yuji:'power-yuji',megumi:'power-megumi',nanami:'power-nanami',nobara:'power-nobara',mahito:'power-mahito',jogo:'power-jogo',hakari:'power-hakari',void:'power-void',inumaki:'power-inumaki',todo:'power-todo',yuta:'power-yuta',choso:'power-choso',maki:'power-maki'};
-  if(cls[name])screenEl.classList.add(cls[name]);
-  if(!silent&&name!=='idle')showToast(info.toast,info.sub);
+  if(!silent && name!=='idle' && info.toast) showToast(info.toast,info.sub);
+  return changed;
+}
+function releasePower(){
+  if(activePower==='none' || activePower==='idle') { activePower='none'; resetFxTransform(); return; }
+  clearPowers();
+  activePower='none';
+  document.documentElement.style.setProperty('--blue','#70a9ff');
+  resetFxTransform();
 }
 function activate(name){
-  screenEl.classList.remove('bursting');void screenEl.offsetWidth;screenEl.classList.add('bursting');
   const now=Date.now();
   const fresh=now-(cooldowns[name]||0)>=900;
-  if(fresh)cooldowns[name]=now;
+  if(name===activePower && !fresh) return;
+  screenEl.classList.remove('bursting'); void screenEl.offsetWidth; screenEl.classList.add('bursting');
+  if(fresh) cooldowns[name]=now;
   setPower(name,{silent:!fresh});
 }
 
 /* ---------- 5. Posture control & overlay rendering ---------- */
 /* Map raw camera landmarks into the mirrored, object-fit:cover screen box so
    both the drawn hand overlay and the power effect align with the visible hand. */
-let viewW=640,viewH=480;
-function videoToScreen(l){
+function updateViewTransform(){
   const rect=screenEl.getBoundingClientRect();
+  viewW=Math.max(rect.width,1); viewH=Math.max(rect.height,1);
   const vw=video.videoWidth||640, vh=video.videoHeight||480;
-  const scale=Math.max(rect.width/vw,rect.height/vh);
+  const scale=Math.max(viewW/vw, viewH/vh);
   const dw=vw*scale, dh=vh*scale;
-  const ox=(rect.width-dw)/2, oy=(rect.height-dh)/2;
+  viewTransform={ox:(viewW-dw)/2, oy:(viewH-dh)/2, dw, dh, w:viewW, h:viewH};
+}
+function videoToScreen(l){
+  if(!viewTransform) updateViewTransform();
+  const t=viewTransform;
   return l.map(p=>({
-    x:1-(ox+p.x*dw)/rect.width,
-    y:(oy+p.y*dh)/rect.height,
+    x:1-(t.ox+p.x*t.dw)/t.w,
+    y:(t.oy+p.y*t.dh)/t.h,
     z:p.z||0
   }));
 }
@@ -307,7 +325,7 @@ function handColorKey(g,gesture){
 function drawHands(found,perHand,gesture){
   const links=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
   found.forEach((hand,idx)=>{
-    const g=perHand[idx]||'other',key=handColorKey(g,gesture),[c0,c1,stroke,glow]=PALETTE(key);
+    const g=per[idx]||'other',key=handColorKey(g,gesture),[c0,c1,stroke,glow]=PALETTE(key);
     ctx.lineWidth=3;ctx.strokeStyle=stroke;ctx.shadowColor=glow;ctx.shadowBlur=12;
     for(const [a,b] of links){ctx.beginPath();ctx.moveTo(hand[a].x*viewW,hand[a].y*viewH);ctx.lineTo(hand[b].x*viewW,hand[b].y*viewH);ctx.stroke()}
     ctx.shadowBlur=0;
@@ -342,23 +360,21 @@ function drawHands(found,perHand,gesture){
 
 /* ---------- 6. Gesture state machine ---------- */
 function resolveGesture(raw,perHand){
-  const n=raw.length;
-  if(n===0)return 'none';
+  if(!raw.length || !perHand.length) return 'none';
   const count=(g)=>perHand.filter(x=>x===g).length;
   const has=(g)=>perHand.includes(g);
-  const bothOpen=count('open')>=2,bothFists=count('fist')>=2,bothPinch=count('pinch')>=2,bothThumb=count('thumb')>=2;
-  if(n>=2){
-    if(bothOpen)return 'purple';
-    if(has('open')&&has('fist'))return 'void';
-    if(has('two')&&has('point'))return 'jogo';
-    if(bothPinch)return 'mahito';
-    if(bothFists)return 'hakari';
-    if(has('thumb')&&has('fist'))return 'todo';
-    if(bothThumb)return 'yuta';
-    if(has('point')&&has('pinky'))return 'choso';
-    if(has('two')&&has('fist'))return 'maki';
+  if(raw.length>=2){
+    if(count('open')>=2) return 'purple';
+    if(has('open')&&has('fist')) return 'void';
+    if(has('two')&&has('point')) return 'jogo';
+    if(count('pinch')>=2) return 'mahito';
+    if(count('fist')>=2) return 'hakari';
+    if(has('thumb')&&has('fist')) return 'todo';
+    if(count('thumb')>=2) return 'yuta';
+    if(has('point')&&has('pinky')) return 'choso';
+    if(has('two')&&has('fist')) return 'maki';
   }
-  return perHand[0];
+  return perHand[0] || 'none';
 }
 /* ---------- 6. Detection & rendering (decoupled for 60fps smooth visuals) ---------- */
 function onDetection(results){
@@ -379,9 +395,9 @@ function onDetection(results){
   const held=now-stableSince;
   if(stable!=='none'&&held>=CONFIG.gestureHoldMs){
     const action=GESTURE_ACTION[stable];
-    if(action==='release'){if(activePower!=='none')releasePower()}
-    else if(action&&activePower!==action)activate(action);
-  }else if(stable==='none'&&held>=CONFIG.releaseHoldMs&&activePower!=='none'){
+    if(action==='release') releasePower();
+    else if(action) activate(action);
+  }else if(stable==='none'&&held>=CONFIG.releaseHoldMs){
     releasePower();
   }
 }
@@ -391,19 +407,19 @@ function render(now){
   const renderDt = lastRenderAt ? clamp((frameNow-lastRenderAt)/1000,.004,.1) : 1/60;
   lastRenderAt = frameNow;
   raf=requestAnimationFrame(render);
-  const rect=screenEl.getBoundingClientRect();
-  viewW=Math.max(rect.width,1);viewH=Math.max(rect.height,1);
+  updateViewTransform();
   const dpr=Math.min(window.devicePixelRatio||1,2);
   const bw=Math.round(viewW*dpr), bh=Math.round(viewH*dpr);
   if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh}
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,viewW,viewH);
 
-  const found=interpolateVisualHands(frameNow,renderDt).map(videoToScreen);
+  const found=interpolateVisualHands(renderDt).map(videoToScreen);
   drawHands(found,currentPerHand,displayGesture);
-  if(found.length>=2&&TWO_HAND.includes(displayGesture))setFxFromLandmarks(found,'two',frameNow);
-  else if(found.length>=1&&displayGesture!=='none')setFxFromLandmarks([found[0]],'single',frameNow);
-  else resetFxTransform();
+  const activeGesture = displayGesture!=='none' && found.length>0;
+  if(activeGesture && found.length>=2 && TWO_HAND.includes(displayGesture)) setFxFromLandmarks(found,'two',frameNow);
+  else if(activeGesture) setFxFromLandmarks([found[0]],'single',frameNow);
+  else if(lastFxAt!==0) resetFxTransform();
 }
 
 /* ---------- 7. Main loop & lifecycle ---------- */
@@ -459,7 +475,7 @@ function stop(){
   $('startBtn').disabled=false;$('stopBtn').disabled=true;
   $('gestureRead').textContent='Waiting…';
   document.documentElement.style.setProperty('--blue','#70a9ff');
-  setPower('idle',{silent:true});setStatus('Camera is off');
+  resetFxTransform();setStatus('Camera is off');
 }
 $('startBtn').addEventListener('click',start);$('stopBtn').addEventListener('click',stop);window.addEventListener('beforeunload',stop);
 
