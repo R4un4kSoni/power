@@ -1,0 +1,32 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="../css/style.css">
+<style>
+body{margin:0;overflow:hidden;background:#120e0a}
+.frame{width:1280px;height:720px;position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#382918,#140f0a 68%)}
+.frame video{display:none}
+.fake-cam{position:absolute;inset:0;background:
+ radial-gradient(ellipse 40% 55% at 50% 55%, #7a644f 0%, #3a2d22 35%, #1a140f 70%, #0d0a07 100%),
+ linear-gradient(180deg,#2a2119,#120e0a);}
+.silhouette{position:absolute;left:50%;bottom:-40px;transform:translateX(-50%);width:420px;height:560px;background:radial-gradient(ellipse at 50% 30%,#8a7662 0,#5a4a3a 30%,#2d241c 60%,transparent 72%);border-radius:220px 220px 40px 40px;filter:blur(2px);opacity:.75}
+.hand-glow{position:absolute;left:50%;top:44%;width:180px;height:180px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#fff6df 0%,#f0c78d 18%,#c99557 35%,rgba(120,80,30,.25)55%,transparent 72%);box-shadow:0 0 60px #d4a163,0 0 140px rgba(201,149,87,.5);opacity:.95}
+.ring-demo{position:absolute;left:50%;top:44%;border:2px solid #f7deb8;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 18px #d4a163,inset 0 0 20px #a67840}
+.r1{width:120px;height:120px;opacity:.9}.r2{width:220px;height:220px;opacity:.45}.r3{width:340px;height:340px;opacity:.2}
+.scan{position:absolute;inset:0;background:linear-gradient(transparent 60%,rgba(201,149,87,.03) 60%);background-size:100% 6px;pointer-events:none}
+.label{position:absolute;left:28px;bottom:78px;font:11px 'DM Mono',monospace;color:#f0c792;letter-spacing:.18em;background:#08090db8;padding:8px 12px;border:1px solid #ffffff1c;border-radius:8px}
+.note{position:absolute;right:28px;bottom:78px;font:11px Manrope,sans-serif;color:#d8c9b3;background:#08090db8;padding:8px 12px;border:1px solid #ffffff1c;border-radius:8px}
+</style></head><body>
+<div class="frame">
+  <div class="fake-cam"></div>
+  <div class="silhouette"></div>
+  <div class="hand-glow"></div>
+  <div class="ring-demo r1"></div><div class="ring-demo r2"></div><div class="ring-demo r3"></div>
+  <div class="scan"></div>
+  <div class="topbar">
+    <div class="top-left"><button class="btn">Guide</button><span class="hud-tag">1 HAND DETECTED</span></div>
+    <div class="top-right"><button class="btn">Stop</button><button class="btn primary">Enable camera</button></div>
+  </div>
+  <div class="bottombar"><div class="status"><span class="dot" style="background:#88f0cc;box-shadow:0 0 12px #88f0cc"></span><b>Hand tracking is on (2 hands)</b><span class="gesture-live">Open palm (Gojo Blue)</span></div></div>
+  <div class="label">DEMO PREVIEW (illustrative)</div>
+  <div class="note">Allow camera → show gesture → effect appears</div>
+</div>
+</body></html>
